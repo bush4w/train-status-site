@@ -990,3 +990,92 @@ button {
   color: #8a6d1a;
   font-weight: 600;
 }
+
+/* ---------- 暗色主题（[data-theme=dark]） ---------- */
+[data-theme='dark'] {
+  --primary: #7aa2d6;
+  --primary-soft: #22303f;
+  --panel-bg: rgba(26, 30, 36, 0.96);
+  --panel-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+  --text-main: #d7dce4;
+  --text-sub: #96a0ae;
+  --text-label: #8892a0;
+  --border: #39414c;
+  --hover-bg: #232a33;
+  color-scheme: dark;
+}
+
+/* 地图瓦片压暗（高德只提供亮色瓦片，用反相+色相回正近似暗色底图） */
+[data-theme='dark'] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.9) saturate(0.65);
+}
+[data-theme='dark'] .leaflet-container, [data-theme='dark'] .map-container { background: #10141a; }
+
+/* 浮层与面板 */
+[data-theme='dark'] .panel,
+[data-theme='dark'] .detail,
+[data-theme='dark'] .legend,
+[data-theme='dark'] .search-results,
+[data-theme='dark'] .diagram-panel,
+[data-theme='dark'] .county-panel,
+[data-theme='dark'] .timeline,
+[data-theme='dark'] .fetch-banner {
+  background: var(--panel-bg);
+  color: var(--text-main);
+}
+[data-theme='dark'] .detail-head b,
+[data-theme='dark'] .diagram-head b,
+[data-theme='dark'] .county-head,
+[data-theme='dark'] .legend,
+[data-theme='dark'] .item,
+[data-theme='dark'] .detail-current,
+[data-theme='dark'] .county-section { color: var(--text-main); }
+[data-theme='dark'] .muted,
+[data-theme='dark'] .panel-hint,
+[data-theme='dark'] .detail-note,
+[data-theme='dark'] .diagram-sub,
+[data-theme='dark'] .county-muted,
+[data-theme='dark'] .search-item-sub,
+[data-theme='dark'] .detail-type { color: var(--text-sub); }
+
+/* 输入与按钮 */
+[data-theme='dark'] .search-input,
+[data-theme='dark'] .speed-btns button,
+[data-theme='dark'] .panel-actions button,
+[data-theme='dark'] .corridor-select,
+[data-theme='dark'] .county-select,
+[data-theme='dark'] .diagram-btn,
+[data-theme='dark'] .btn-icon,
+[data-theme='dark'] .corridor-chip {
+  background: #1f252d;
+  color: var(--text-main);
+  border-color: var(--border);
+}
+[data-theme='dark'] .speed-btns button.active,
+[data-theme='dark'] .panel-actions button:hover {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+[data-theme='dark'] .search-item:hover { background: var(--hover-bg); }
+[data-theme='dark'] .search-item,
+[data-theme='dark'] .arrival-row { border-color: var(--border); }
+
+/* 表格与明细 */
+[data-theme='dark'] .detail-timetable th,
+[data-theme='dark'] .detail-timetable td { border-color: var(--border); }
+[data-theme='dark'] .detail-timetable tbody tr:hover { background: var(--hover-bg); }
+[data-theme='dark'] .detail-timetable tr.current td { background: rgba(122, 162, 214, 0.16); }
+[data-theme='dark'] .type-chip { background: #232a33; color: var(--text-main); }
+[data-theme='dark'] .veh-label { background: rgba(18, 22, 28, 0.9); color: #dfe5ee; }
+
+/* 运行图（SVG 里多用 presentation attribute，CSS 可覆盖） */
+[data-theme='dark'] .diagram-svg text:not([fill='#e74c3c']) { fill: #9aa5b4; }
+[data-theme='dark'] .diagram-svg line[stroke='#c9cdd4'],
+[data-theme='dark'] .diagram-svg line[stroke='#dde1e7'],
+[data-theme='dark'] .diagram-svg line[stroke='#e4e7ec'] { stroke: #333b45; }
+
+/* 时间轴 */
+[data-theme='dark'] .timeline-ticks { color: var(--text-sub); }
+[data-theme='dark'] .timeline-slider { background: #333b45; }
+

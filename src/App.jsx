@@ -43,6 +43,22 @@ export default function App() {
   const [corridorId, setCorridorId] = useState(null)
   // 车次全程运行图（null = 关闭）：点详情里的「查看全程运行图」打开
   const [journeyNo, setJourneyNo] = useState(null)
+  // 主题：亮色 / 暗色（localStorage 记忆）
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'
+    } catch {
+      return 'light'
+    }
+  })
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try {
+      localStorage.setItem('theme', theme)
+    } catch {
+      /* 隐私模式下忽略 */
+    }
+  }, [theme])
   // 只看特殊班次（旅游专列/临客/超长交路）
   const [specialOnly, setSpecialOnly] = useState(false)
   // 线路图层：全部 / 仅高铁（hsr）/ 仅普速（conv）
@@ -330,6 +346,8 @@ export default function App() {
         specialOnly={specialOnly}
         onSpecialOnly={setSpecialOnly}
         specialCount={specialStats}
+        theme={theme}
+        onTheme={setTheme}
         countyVisible={countyVisible}
         onCountyToggle={() => setCountyVisible((v) => !v)}
         countyReady={Boolean(counties)}

@@ -27,6 +27,8 @@ export default function ControlPanel({
   specialOnly = false,
   onSpecialOnly,
   specialCount,
+  theme = 'light',
+  onTheme,
   countyVisible,
   onCountyToggle,
   countyReady,
@@ -109,6 +111,9 @@ export default function ControlPanel({
       <div className="panel-actions">
         <button type="button" onClick={onToggle}>
           {playing ? '⏸ 暂停' : '▶ 播放'}
+        </button>
+        <button type="button" onClick={() => onTheme?.(theme === 'dark' ? 'light' : 'dark')} title="切换亮色/暗色主题">
+          {theme === 'dark' ? '☀️ 亮色' : '🌙 暗色'}
         </button>
         <button type="button" onClick={onReset}>
           ↺ 回到实时
