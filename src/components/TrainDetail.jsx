@@ -2,10 +2,14 @@ import { computeTrainPosition } from '../lib/position'
 import { statusColor, STATUS_TEXT } from '../lib/status'
 import { trainTypeInfo } from '../lib/train-type'
 import { isPrevDayInstance } from '../lib/train-id'
+import { specialServiceOf } from '../lib/special-service'
 
 // F3 车次详情：点击列车后展示车次、当前区间、正晚点与全程时刻表
 // 时刻表高亮当前所在站（运行中时同时标记前方站）
 export default function TrainDetail({ train, stationsMap, simMinutes, nowAbs, onClose, onJourney }) {
+  const special = specialServiceOf(train)
+  // 与车型名重复时不重复挂徽标（如 Y 字头已是「旅游专线」）
+  const showSpecial = special && special.label !== type.label
   const pos = computeTrainPosition(train, stationsMap, nowAbs ?? simMinutes)
   const known = train.delayKnown !== false
   const color = statusColor(pos.delay, known)
@@ -26,6 +30,11 @@ export default function TrainDetail({ train, stationsMap, simMinutes, nowAbs, on
           </span>
           {train.crossDay && <span className="detail-type next-day">跨日</span>}
           {isPrevDayInstance(train) && <span className="detail-type next-day">昨发</span>}
+          {showSpecial && (
+            <span className="detail-type special" title={special.desc}>
+              {special.label}
+            </span>
+          )}
         </span>
         <button type="button" className="detail-close btn-icon" onClick={onClose} aria-label="关闭">
           ×

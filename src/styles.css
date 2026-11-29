@@ -970,3 +970,23 @@ button {
 .transfer-line { display: grid; grid-template-columns: 62px 1fr 12px 1fr 46px; align-items: center; gap: 4px; font-size: 11px; }
 .transfer-line + .transfer-line { margin-top: 2px; padding-top: 3px; border-top: 1px dashed #eee; }
 .transfer-wait { text-align: right; color: #b9770e; font-size: 10px; }
+
+/* 特殊班次：地图标签后缀 + 详情徽标 */
+.veh-special {
+  font-style: normal;
+  margin-left: 2px;
+  padding: 0 2px;
+  border-radius: 2px;
+  background: #c9a227;
+  color: #fff;
+  font-size: 8px;
+}
+
+.detail-type.special {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #fdf3d0;
+  color: #8a6d1a;
+  font-weight: 600;
+}

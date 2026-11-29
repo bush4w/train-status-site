@@ -15,6 +15,7 @@ import { nearestHubStation } from './lib/access'
 import { TRAIN_TYPES, trainCategory } from './lib/train-type'
 import { CORRIDORS, resolveCorridor } from './lib/diagram'
 import { trainId, isPrevDayInstance } from './lib/train-id'
+import { specialServiceOf, countSpecialServices, SPECIAL_SERVICES } from './lib/special-service'
 
 function daysBetween(from, to) {
   if (!from) return 0
@@ -42,6 +43,8 @@ export default function App() {
   const [corridorId, setCorridorId] = useState(null)
   // 车次全程运行图（null = 关闭）：点详情里的「查看全程运行图」打开
   const [journeyNo, setJourneyNo] = useState(null)
+  // 只看特殊班次（旅游专列/临客/超长交路）
+  const [specialOnly, setSpecialOnly] = useState(false)
   // 线路图层：全部 / 仅高铁（hsr）/ 仅普速（conv）
   const [lineFilter, setLineFilter] = useState('all')
   // M6a：区县图层与可达查询
@@ -203,9 +206,13 @@ export default function App() {
 
   // 图层过滤：图例计数与晚点榜单只统计当前图层的车次（地图侧由 TrainMap 按同一判定过滤）
   const mapTrains = useMemo(
-    () => (lineFilter === 'all' ? effectiveTrains : effectiveTrains.filter((t) => trainCategory(t.no) === lineFilter)),
-    [effectiveTrains, lineFilter],
+    () =>
+      (lineFilter === 'all' ? effectiveTrains : effectiveTrains.filter((t) => trainCategory(t.no) === lineFilter)).filter(
+        (t) => !specialOnly || specialServiceOf(t),
+      ),
+    [effectiveTrains, lineFilter, specialOnly],
   )
+  const specialStats = useMemo(() => countSpecialServices(mapTrains), [mapTrains])
   const changeLayer = (mode) => {
     setLineFilter(mode)
     const sel = effectiveTrains.find((t) => trainId(t) === selectedNo)
@@ -320,6 +327,9 @@ export default function App() {
         onClearCorridor={() => setCorridorId(null)}
         lineFilter={lineFilter}
         onLineFilter={changeLayer}
+        specialOnly={specialOnly}
+        onSpecialOnly={setSpecialOnly}
+        specialCount={specialStats}
         countyVisible={countyVisible}
         onCountyToggle={() => setCountyVisible((v) => !v)}
         countyReady={Boolean(counties)}
@@ -418,6 +428,15 @@ export default function App() {
             <div className="item muted">
               在图车次 {mapTrains.length} · 车站 {meta.counts?.stations ?? data.stations.length}
             </div>
+            {Object.keys(specialStats).length > 0 && (
+              <div className="item muted">
+                特殊班次：
+                {Object.values(SPECIAL_SERVICES)
+                  .filter((sv) => specialStats[sv.id])
+                  .map((sv) => `${sv.label} ${specialStats[sv.id]} 趟`)
+                  .join(' · ')}
+              </div>
+            )}
             <div className="item muted">
               {counties ? `区县 ${counties.counties.length} · 放大到 7 级点击查直达` : '区县边界加载中…'}
             </div>

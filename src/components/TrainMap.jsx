@@ -7,6 +7,7 @@ import { CORRIDORS } from '../lib/diagram'
 import { buildRailIndex, buildTrainPath, posAtKm, kmFromStatus, snapChord } from '../lib/snap'
 import { buildRouteGraph, routePair } from '../lib/route-graph'
 import { trainId, isPrevDayInstance } from '../lib/train-id'
+import { specialServiceOf } from '../lib/special-service'
 
 // 高德瓦片使用 GCJ-02，所有 WGS-84 坐标先转换再交给 Leaflet
 const gcj = (lat, lng) => wgs84ToGcj02(lat, lng)
@@ -42,7 +43,7 @@ function trainIcon(t, selected, showLabel) {
       ? `<svg class="veh" width="26" height="13" viewBox="0 0 26 13"><path d="M1.5 6.5 C1.5 2.5 4 1.5 7 1.5 H18.5 C23.5 2 25 4.5 25 6.5 C25 8.5 23.5 11 18.5 11.5 H7 C4 11.5 1.5 10.5 1.5 6.5 Z" fill="${info.color}" stroke="${stroke}" stroke-width="1.4"/></svg>`
       : `<svg class="veh" width="22" height="13" viewBox="0 0 22 13"><rect x="1.2" y="1.8" width="19.6" height="9.4" rx="2.2" fill="${info.color}" stroke="${stroke}" stroke-width="1.4"/><rect x="15.6" y="3.6" width="3.4" height="5.8" rx="1" fill="rgba(255,255,255,.8)"/></svg>`
   const label = showLabel
-    ? `<span class="veh-label">${t.no}${delayed ? ` +${t.delay}` : ''}</span>`
+    ? `<span class="veh-label">${t.no}${delayed ? ` +${t.delay}` : ''}${specialServiceOf(t) ? ` <i class="veh-special" title="${specialServiceOf(t).label}">${specialServiceOf(t).short}</i>` : ''}</span>`
     : ''
   const cls = `veh-wrap${selected ? ' sel' : ''}${delayed ? ' delayed' : ''}${known ? '' : ' unknown'}`
   return L.divIcon({
@@ -72,7 +73,7 @@ function tooltipHtml(t, minutes, stationsMap) {
   )
 }
 
-export default function TrainMap({ stations, stationsMap, trains, simMinutes, nowAbs, selectedNo, onSelect, flyTarget, selectedCorridor, onPickCorridor, lineFilter = 'all', counties = null, countyVisible = true, selectedCounty = null, onPickCounty, onCenter }) {
+export default function TrainMap({ stations, stationsMap, trains, simMinutes, nowAbs, selectedNo, onSelect, flyTarget, selectedCorridor, onPickCorridor, lineFilter = 'all', specialOnly = false, counties = null, countyVisible = true, selectedCounty = null, onPickCounty, onCenter }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const markersRef = useRef(new Map())
@@ -113,8 +114,11 @@ export default function TrainMap({ stations, stationsMap, trains, simMinutes, no
 
   // 当前图层的车次池：只画本层列车（全量 trains 仍用于建路径与车站分级）
   const layerTrains = useMemo(
-    () => (lineFilter === 'all' ? trains : trains.filter((t) => trainCategory(t.no) === lineFilter)),
-    [trains, lineFilter],
+    () =>
+      (lineFilter === 'all' ? trains : trains.filter((t) => trainCategory(t.no) === lineFilter)).filter(
+        (t) => !specialOnly || specialServiceOf(t),
+      ),
+    [trains, lineFilter, specialOnly],
   )
   const layerTrainsRef = useRef(layerTrains)
   layerTrainsRef.current = layerTrains

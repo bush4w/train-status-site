@@ -24,6 +24,9 @@ export default function ControlPanel({
   onClearCorridor,
   lineFilter,
   onLineFilter,
+  specialOnly = false,
+  onSpecialOnly,
+  specialCount,
   countyVisible,
   onCountyToggle,
   countyReady,
@@ -71,6 +74,20 @@ export default function ControlPanel({
               {l.label}
             </button>
           ))}
+        </div>
+      </div>
+      <div className="panel-layer">
+        <span className="label">筛选</span>
+        <div className="speed-btns">
+          <button
+            type="button"
+            className={specialOnly ? 'active' : ''}
+            onClick={() => onSpecialOnly(!specialOnly)}
+            title="只看特殊班次：旅游专列/旅游专线、临时旅客列车、超长交路（单次运行跨越 24 小时）"
+          >
+            📌 特殊班次
+            {specialCount && Object.keys(specialCount).length > 0 ? ` ${Object.values(specialCount).reduce((a, b) => a + b, 0)}` : ''}
+          </button>
         </div>
       </div>
 
