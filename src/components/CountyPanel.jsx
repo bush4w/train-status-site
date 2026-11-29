@@ -3,6 +3,7 @@ import { countStops, findDirectTrains, fmtAbsMin, nearestStations, distanceKm } 
 import { findTransferRoutes } from '../lib/transfer'
 import { trainTypeInfo } from '../lib/train-type'
 import { statusColor } from '../lib/status'
+import { POI_CLASSES, poisOfCounty, nearestWithPois, platformLinks } from '../lib/pois'
 
 // M6a/M7：区县面板 —— 基本信息 + 收录车站 + 直达车次 + 单次中转建议
 // 热门内容/景点属 M6b（需整理数据），这里先留如实空状态。
@@ -121,6 +122,11 @@ export default function CountyPanel({
     )
   }
 
+  // 区县内车站没覆盖时，退到区县中心 20km 内最近的已覆盖车站
+  const poiInfo = useMemo(
+    () => poisOfCounty(pois, countyStations) ?? nearestWithPois(pois, stations, county.center ? { lat: county.center[0], lng: county.center[1] } : null, 20),
+    [pois, countyStations, stations, county],
+  )
   const stName = (code) => stationsMap[code]?.name ?? code
 
   return (
@@ -158,6 +164,49 @@ export default function CountyPanel({
           </div>
         )}
       </div>
+
+      {poiInfo && (
+        <div className="county-section">
+          <div className="county-label">
+            周边 · {poiInfo.station.name}
+            {poiInfo.nearby ? <span className="county-origin-note">邻近站</span> : null}
+            <span className="county-origin-note">景点/美食/住宿来自 OpenStreetMap（ODbL），离线可用</span>
+          </div>
+          {POI_CLASSES.map(({ key, label }) =>
+            poiInfo.data[key]?.length ? (
+              <div className="poi-group" key={key}>
+                <span className="poi-label">{label}</span>
+                <div className="poi-chips">
+                  {poiInfo.data[key].map(([name, , , d]) => (
+                    <span className="poi-chip" key={name} title={`距 ${poiInfo.station.name} ${d} km`}>
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null,
+          )}
+          {!poiInfo.data.a.length && !poiInfo.data.f.length && !poiInfo.data.h.length && (
+            <div className="county-empty">该站周边暂无整理数据</div>
+          )}
+          <div className="poi-links">
+            <span className="poi-label">实时内容</span>
+            {platformLinks(`${county.name} 景点 美食`).map((l) => (
+              <a
+                key={l.id}
+                className="poi-link"
+                href={l.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                title={`在${l.label}搜索「${county.name} 景点 美食」（实时内容由平台提供）`}
+              >
+                {l.label} ↗
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="county-section">
         <div className="county-label">

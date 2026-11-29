@@ -65,6 +65,8 @@ export default function App() {
   const [lineFilter, setLineFilter] = useState('all')
   // M6a：区县图层与可达查询
   const [counties, setCounties] = useState(null)
+  // 车站周边 POI（景点/美食/住宿，离线包）
+  const [pois, setPois] = useState(null)
   const [countyVisible, setCountyVisible] = useState(true)
   const [selectedCounty, setSelectedCounty] = useState(null)
   const [mapCenter, setMapCenter] = useState(null)
@@ -134,6 +136,20 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (alive && j?.counties?.length) setCounties(j)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  // 周边 POI：运行时加载（失败时该区块静默隐藏）
+  useEffect(() => {
+    let alive = true
+    fetch('data/pois.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (alive && j?.stations) setPois(j)
       })
       .catch(() => {})
     return () => {
@@ -379,6 +395,7 @@ export default function App() {
           stations={data.stations}
           stationsMap={data.stationsMap}
           trains={todayTrains}
+          pois={pois}
           nowAbs={nowAbs}
           center={mapCenter}
           origin={origin}

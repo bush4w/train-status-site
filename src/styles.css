@@ -1079,3 +1079,55 @@ button {
 [data-theme='dark'] .timeline-ticks { color: var(--text-sub); }
 [data-theme='dark'] .timeline-slider { background: #333b45; }
 
+
+/* ---------- 区县周边 POI（M6b） ---------- */
+.poi-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+}
+.poi-label {
+  flex: none;
+  width: 32px;
+  font-size: var(--font-xs);
+  color: var(--text-sub);
+  padding-top: 3px;
+}
+.poi-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.poi-chip {
+  font-size: var(--font-xs);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--hover-bg);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.poi-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.poi-link {
+  font-size: var(--font-xs);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--primary);
+  text-decoration: none;
+  background: var(--panel-bg);
+}
+.poi-link:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
