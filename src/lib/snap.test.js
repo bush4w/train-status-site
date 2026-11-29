@@ -178,3 +178,69 @@ describe('removeLoops', () => {
     expect(removeLoops(pts)).toHaveLength(4)
   })
 })
+
+describe('站场小折返（路径平滑）', () => {
+  // 一条东西向直线线位；车站站台略微偏北（33m），模拟站台与主线不完全重合
+  const LINE = [[0, 0], [0, 0.05]]
+  const IDX = buildRailIndex({ hsr: [LINE], conv: [] })
+
+  /** 路径里夹角 >150° 的反折点（两端都 >50m 才算） */
+  function reversals(pts) {
+    const out = []
+    for (let i = 2; i < pts.length; i++) {
+      const a = pts[i - 2]
+      const b = pts[i - 1]
+      const c = pts[i]
+      const v1 = [b[0] - a[0], (b[1] - a[1]) * Math.cos((a[0] * Math.PI) / 180)]
+      const v2 = [c[0] - b[0], (c[1] - b[1]) * Math.cos((b[0] * Math.PI) / 180)]
+      const n1 = Math.hypot(...v1)
+      const n2 = Math.hypot(...v2)
+      if (n1 < 5e-5 || n2 < 5e-5) continue
+      const dot = (v1[0] * v2[0] + v1[1] * v2[1]) / (n1 * n2)
+      if (dot < -0.5) out.push({ i, dot, at: b })
+    }
+    return out
+  }
+
+  const stationsMap = {
+    A: { code: 'A', name: '甲', lat: 0, lng: 0 },
+    B: { code: 'B', name: '乙', lat: 0.0003, lng: 0.01 }, // 站台偏北 33m
+    C: { code: 'C', name: '丙', lat: 0, lng: 0.03 },
+  }
+  const train = {
+    no: 'T2',
+    stops: [
+      { code: 'A', arr: null, dep: '08:00' },
+      { code: 'B', arr: '08:10', dep: '08:12' },
+      { code: 'C', arr: '08:25', dep: null },
+    ],
+  }
+  const path = buildTrainPath(train, stationsMap, IDX, new Map())
+
+  it('经过偏线站台时不产生「过站再退回」的反折点', () => {
+    expect(path.pts.length).toBeGreaterThan(3)
+    expect(reversals(path.pts)).toEqual([])
+  })
+
+  it('里程与停站下标单调递增', () => {
+    for (let i = 1; i < path.stopKm.length; i++) expect(path.stopKm[i]).toBeGreaterThanOrEqual(path.stopKm[i - 1])
+    for (let i = 1; i < path.stopPt.length; i++) expect(path.stopPt[i]).toBeGreaterThanOrEqual(path.stopPt[i - 1])
+    for (const idx of path.stopPt) {
+      expect(idx).toBeGreaterThanOrEqual(0)
+      expect(idx).toBeLessThan(path.pts.length)
+    }
+  })
+
+  it('相距很近的两站共用收尾点时，停站下标仍单调', () => {
+    const near = {
+      ...train,
+      stops: [
+        { code: 'A', arr: null, dep: '08:00' },
+        { code: 'B', arr: '08:10', dep: '08:12' }, // 两站相距 ~33m
+        { code: 'C', arr: '08:25', dep: null },
+      ],
+    }
+    const p = buildTrainPath(near, stationsMap, IDX, new Map())
+    for (let i = 1; i < p.stopPt.length; i++) expect(p.stopPt[i]).toBeGreaterThanOrEqual(p.stopPt[i - 1])
+  })
+})

@@ -180,6 +180,7 @@ export function distKm(a, b) {
 const LOOP_TOL_KM = 0.1 // 回访判定半径：回到此前的点
 const LOOP_MIN_KM = 0.5 // 已走过的距离下限，太短的小弯曲不算回环
 const STATION_SNAP_KM = 1.2 // 站台离主线超过此距离时不再强插站坐标，避免路径在站场来回折
+const DUP_START_KM = 0.5 // 下一段起点若紧贴上一站/上一段终点，跳过：站台插入后不会「进站又退回」
 
 /**
  * 去掉路径里的「回访环」：离开后又回到 100 m 内的同一点，
@@ -328,9 +329,24 @@ export function buildTrainPath(train, stationsMap, index, pairCache = new Map(),
       const clean = removeLoops(seg)
       // 站台离主线不远时用真实站坐标收尾；太远就沿用线位点，避免站场折返
       if (!pts.length && distKm(a, clean[0]) <= STATION_SNAP_KM) pushPt(a)
-      for (const p of clean) pushPt(p)
+      // 下一段起点常与上一站/上一段终点几乎重合（各段独立吸附），跳过它，
+      // 否则路径会「进站 → 退回投影点 → 再前进」形成小折返
+      const prev = pts[pts.length - 1]
+      let j0 = 0
+      if (prev) {
+        while (j0 < clean.length - 1 && distKm(prev, clean[j0]) <= DUP_START_KM) j0++
+      }
+      for (let j = j0; j < clean.length; j++) pushPt(clean[j])
       if (distKm(clean[clean.length - 1], b) <= STATION_SNAP_KM) {
-        pushPt(b, i + 1)
+        // 收尾点已在站旁：直接替换成站坐标，避免「越过站再退回来」的小刺
+        const last = pts[pts.length - 1]
+        if (last && pts.length > 1 && distKm(last, b) <= DUP_START_KM) {
+          const t = tags.pop()
+          pts.pop()
+          pushPt(b, Math.max(t, i + 1))
+        } else {
+          pushPt(b, i + 1)
+        }
       } else if (tags.length) {
         tags[tags.length - 1] = i + 1 // 停站标在最后一个线位点上
       }
@@ -348,8 +364,15 @@ export function buildTrainPath(train, stationsMap, index, pairCache = new Map(),
   }
   const stopPt = [0]
   for (let s = 1; s < stops.length; s++) {
-    let idx = trimmed.tags.lastIndexOf(s)
-    if (idx < 0) idx = outPts.length - 1
+    let idx = -1
+    for (let k = stopPt[s - 1]; k < outPts.length; k++) {
+      if (trimmed.tags[k] === s) {
+        idx = k
+        break
+      }
+    }
+    // 两站共用同一个收尾点时前一个标签会被覆盖：沿用上一停站位置，保证单调
+    if (idx < 0) idx = stopPt[s - 1]
     stopPt.push(idx)
   }
   const stopKm = stopPt.map((idx) => kmAt[idx] ?? km)
