@@ -32,3 +32,20 @@ describe('applyLiveDelays · 未实测与正点区分', () => {
     expect(out).toBe(trains)
   })
 })
+
+describe('多日实例（startOffset<0）不套用当日实测', () => {
+  const live = { sampled: ['Z9'], delays: { Z9: 25 } }
+  const trains = [
+    { id: 'Z9', no: 'Z9', startOffset: 0, delay: 0 },
+    { id: 'Z9@-1', no: 'Z9', startOffset: -1, delay: 0, delayKnown: false },
+  ]
+  it('当日班次拿到实测晚点，前一日实例保持未实测', () => {
+    const out = applyLiveDelays(trains, live)
+    const today = out.find((t) => t.id === 'Z9')
+    const prev = out.find((t) => t.id === 'Z9@-1')
+    expect(today.delay).toBe(25)
+    expect(today.delayKnown).toBe(true)
+    expect(prev.delay).toBe(0)
+    expect(prev.delayKnown).toBe(false)
+  })
+})

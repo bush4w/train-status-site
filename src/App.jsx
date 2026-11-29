@@ -14,6 +14,7 @@ import { computeTrainPosition } from './lib/position'
 import { nearestHubStation } from './lib/access'
 import { TRAIN_TYPES, trainCategory } from './lib/train-type'
 import { CORRIDORS, resolveCorridor } from './lib/diagram'
+import { trainId, isPrevDayInstance } from './lib/train-id'
 
 function daysBetween(from, to) {
   if (!from) return 0
@@ -192,8 +193,13 @@ export default function App() {
   const pad = (n) => String(n).padStart(2, '0')
   const fmtTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 
-  const selectedTrain = effectiveTrains.find((t) => t.no === selectedNo) || null
-  const journeyTrain = effectiveTrains.find((t) => t.no === journeyNo) || null
+  const selectedTrain = effectiveTrains.find((t) => trainId(t) === selectedNo) || null
+  const journeyTrain = effectiveTrains.find((t) => trainId(t) === journeyNo) || null
+  // 走廊运行图 / 区县直达按「当日班次」统计：前一日在途班次不参与时刻表口径
+  const todayTrains = useMemo(
+    () => effectiveTrains.filter((t) => (t.startOffset ?? 0) === 0),
+    [effectiveTrains],
+  )
 
   // 图层过滤：图例计数与晚点榜单只统计当前图层的车次（地图侧由 TrainMap 按同一判定过滤）
   const mapTrains = useMemo(
@@ -202,7 +208,8 @@ export default function App() {
   )
   const changeLayer = (mode) => {
     setLineFilter(mode)
-    if (mode !== 'all' && selectedNo && trainCategory(selectedNo) !== mode) setSelectedNo(null)
+    const sel = effectiveTrains.find((t) => trainId(t) === selectedNo)
+    if (mode !== 'all' && sel && trainCategory(sel.no) !== mode) setSelectedNo(null)
   }
   const lateTop = useMemo(
     () =>
@@ -219,7 +226,7 @@ export default function App() {
     const cat = trainCategory(t.no)
     if (lineFilter !== 'all' && cat !== lineFilter) setLineFilter(cat)
     setSelectedCounty(null)
-    setSelectedNo(t.no)
+    setSelectedNo(trainId(t))
     const pos = computeTrainPosition(t, data.stationsMap, nowAbs)
     setFlyTarget({ lat: pos.lat, lng: pos.lng, zoom: 9, seq: flySeq + 1 })
   }
@@ -328,11 +335,11 @@ export default function App() {
       {corridor && (
         <TrainDiagram
           corridor={corridor}
-          trains={effectiveTrains}
+          trains={todayTrains}
           simMinutes={nowAbs}
-          selectedNo={selectedNo}
+          selectedNo={selectedTrain && !isPrevDayInstance(selectedTrain) ? selectedTrain.no : null}
           onPickTrain={(no) => {
-            const t = effectiveTrains.find((x) => x.no === no)
+            const t = todayTrains.find((x) => x.no === no)
             if (t) pickTrain(t)
           }}
           onClose={() => setCorridorId(null)}
@@ -343,7 +350,7 @@ export default function App() {
           county={selectedCounty}
           stations={data.stations}
           stationsMap={data.stationsMap}
-          trains={effectiveTrains}
+          trains={todayTrains}
           nowAbs={nowAbs}
           center={mapCenter}
           origin={origin}
@@ -356,13 +363,13 @@ export default function App() {
         <TrainJourneyDiagram
           train={journeyTrain}
           stationsMap={data.stationsMap}
-          trains={effectiveTrains}
+          trains={todayTrains}
           corridors={allCorridors}
           nowAbs={nowAbs}
           selectedNo={selectedNo}
-          onPickTrain={(no) => {
-            setSelectedNo(no)
-            setJourneyNo(no)
+          onPickTrain={(id) => {
+            setSelectedNo(id)
+            setJourneyNo(id)
           }}
           onClose={() => setJourneyNo(null)}
         />
@@ -373,7 +380,7 @@ export default function App() {
           stationsMap={data.stationsMap}
           nowAbs={nowAbs}
           onClose={() => setSelectedNo(null)}
-          onJourney={() => setJourneyNo(selectedTrain.no)}
+          onJourney={() => setJourneyNo(selectedNo)}
         />
       )}
       <div className={`legend${legendOpen ? '' : ' collapsed'}`}>
@@ -422,9 +429,9 @@ export default function App() {
             )}
             {lateTop.map((t) => (
               <div
-                className={`item clickable${t.no === selectedNo ? ' active' : ''}`}
-                key={t.no}
-                onClick={() => setSelectedNo(t.no === selectedNo ? null : t.no)}
+                className={`item clickable${trainId(t) === selectedNo ? ' active' : ''}`}
+                key={trainId(t)}
+                onClick={() => setSelectedNo(trainId(t) === selectedNo ? null : trainId(t))}
               >
                 <span className="dot" style={{ background: statusColor(t.delay) }} />
                 <span>

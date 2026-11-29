@@ -6,6 +6,7 @@ import { trainTypeInfo, trainCategory } from '../lib/train-type'
 import { CORRIDORS } from '../lib/diagram'
 import { buildRailIndex, buildTrainPath, posAtKm, kmFromStatus, snapChord } from '../lib/snap'
 import { buildRouteGraph, routePair } from '../lib/route-graph'
+import { trainId, isPrevDayInstance } from '../lib/train-id'
 
 // 高德瓦片使用 GCJ-02，所有 WGS-84 坐标先转换再交给 Leaflet
 const gcj = (lat, lng) => wgs84ToGcj02(lat, lng)
@@ -63,6 +64,7 @@ function tooltipHtml(t, minutes, stationsMap) {
       : '<span style="color:#27ae60">（正点）</span>'
   return (
     `<b>${t.no}</b> <span style="color:${type.color}">${type.label}</span>` +
+    (isPrevDayInstance(t) ? '<span style="color:#9aa0a6">（昨发）</span>' : '') +
     delayText +
     `<br/>${st.label}` +
     (st.nextStation ? `<br/>预计 ${st.arrTime} 到 ${st.nextStation}` : '') +
@@ -124,7 +126,7 @@ export default function TrainMap({ stations, stationsMap, trains, simMinutes, no
 
   // ---------- 位置解析：吸附路径优先，弦线兜底 ----------
   function resolvePos(t, st) {
-    const path = pathsRef.current.get(t.no)
+    const path = pathsRef.current.get(trainId(t))
     if (path) {
       const km = kmFromStatus(path, st)
       const p = posAtKm(path, km)
@@ -205,7 +207,7 @@ export default function TrainMap({ stations, stationsMap, trains, simMinutes, no
     let count = 0
 
     for (const t of pool) {
-      const selected = t.no === selectedNoRef.current
+      const selected = trainId(t) === selectedNoRef.current
       if (!selected && trainLevel(t.no) > cap) continue
       const st = computeTrainStatus(t, sm, simRef.current)
       const pos = resolvePos(t, st)
@@ -213,19 +215,19 @@ export default function TrainMap({ stations, stationsMap, trains, simMinutes, no
       if (!selected && !bounds.contains([g.lat, g.lng])) continue
       if (!selected && count >= MAX_MARKERS) continue
       count++
-      seen.add(t.no)
+      seen.add(trainId(t))
 
-      let m = markersRef.current.get(t.no)
+      let m = markersRef.current.get(trainId(t))
       const sig = `${t.delay}|${t.delayKnown}|${showLabel}|${selected}`
       if (!m) {
         m = L.marker([g.lat, g.lng], { icon: trainIcon(t, selected, showLabel), zIndexOffset: selected ? 1000 : 100 }).addTo(map)
         m.bindTooltip(() => {
-          const cur = trainsRef.current.find((x) => x.no === t.no) || t
+          const cur = trainsRef.current.find((x) => trainId(x) === trainId(t)) || t
           return tooltipHtml(cur, simRef.current, stationsMapRef.current)
         })
-        m.on('click', () => onSelectRef.current(t.no))
+        m.on('click', () => onSelectRef.current(trainId(t)))
         m._sig = sig
-        markersRef.current.set(t.no, m)
+        markersRef.current.set(trainId(t), m)
       } else {
         m.setLatLng([g.lat, g.lng])
         if (m._sig !== sig) {
@@ -446,8 +448,8 @@ export default function TrainMap({ stations, stationsMap, trains, simMinutes, no
         const order = []
         const seen = new Set()
         const pushTrain = (t) => {
-          if (!t || seen.has(t.no)) return
-          seen.add(t.no)
+          if (!t || seen.has(trainId(t))) return
+          seen.add(trainId(t))
           order.push(t)
         }
         const visible = []
@@ -456,10 +458,10 @@ export default function TrainMap({ stations, stationsMap, trains, simMinutes, no
           if (s && bounds.contains([s.lat, s.lng])) visible.push(t)
         }
         visible.sort((a, b) => trainLevel(a.no) - trainLevel(b.no))
-        pushTrain(all.find((t) => t.no === selectedNoRef.current))
+        pushTrain(all.find((t) => trainId(t) === selectedNoRef.current))
         visible.forEach(pushTrain)
         all
-          .filter((t) => !seen.has(t.no))
+          .filter((t) => !seen.has(trainId(t)))
           .sort((a, b) => trainLevel(a.no) - trainLevel(b.no))
           .forEach(pushTrain)
 

@@ -136,3 +136,35 @@ describe('跨零点位置推算', () => {
     expect(pos.lat).toBe(2)
   })
 })
+
+describe('多日实例（前一日发车、今天仍在途）', () => {
+  // 昨日 22:00 发 → 今天 06:00 到
+  const night = {
+    no: 'Z9',
+    id: 'Z9@-1',
+    delay: 0,
+    startOffset: -1,
+    stops: [
+      { code: 'A', arr: null, dep: '22:00' },
+      { code: 'B', arr: '06:00', arrDay: 1, dep: null },
+    ],
+  }
+
+  it('今天 02:00 时按昨日 26:00 推算，进度 0.5', () => {
+    const pos = computeTrainPosition(night, stationsMap, at(2))
+    expect(pos.status).toBe('running')
+    expect(pos.progress).toBeCloseTo(0.5, 2)
+    expect(pos.lat).toBeCloseTo(0.5, 2)
+  })
+
+  it('今天 08:00 时已终到', () => {
+    const pos = computeTrainPosition(night, stationsMap, at(8))
+    expect(pos.status).toBe('arrived')
+    expect(pos.stopIndex).toBe(1)
+  })
+
+  it('数据日前 3 小时（昨日 21:00）仍是待发车', () => {
+    const pos = computeTrainPosition(night, stationsMap, -180)
+    expect(pos.status).toBe('pending')
+  })
+})

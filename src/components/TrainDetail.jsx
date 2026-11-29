@@ -1,6 +1,7 @@
 import { computeTrainPosition } from '../lib/position'
 import { statusColor, STATUS_TEXT } from '../lib/status'
 import { trainTypeInfo } from '../lib/train-type'
+import { isPrevDayInstance } from '../lib/train-id'
 
 // F3 车次详情：点击列车后展示车次、当前区间、正晚点与全程时刻表
 // 时刻表高亮当前所在站（运行中时同时标记前方站）
@@ -24,6 +25,7 @@ export default function TrainDetail({ train, stationsMap, simMinutes, nowAbs, on
             {type.label} · {type.speed}
           </span>
           {train.crossDay && <span className="detail-type next-day">跨日</span>}
+          {isPrevDayInstance(train) && <span className="detail-type next-day">昨发</span>}
         </span>
         <button type="button" className="detail-close btn-icon" onClick={onClose} aria-label="关闭">
           ×

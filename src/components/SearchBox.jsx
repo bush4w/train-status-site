@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { search } from '../lib/search'
 import { statusColor } from '../lib/status'
+import { trainId, isPrevDayInstance } from '../lib/train-id'
 
 // F5 车次/车站搜索：输入即搜，点击结果定位（trains/stations 由 App 传入）
 export default function SearchBox({ stations, trains, onPickTrain, onPickStation }) {
@@ -39,13 +40,13 @@ export default function SearchBox({ stations, trains, onPickTrain, onPickStation
           {result.trains.map((t) => (
             <div
               className="search-item"
-              key={t.no}
+              key={trainId(t)}
               onMouseDown={() => pick(onPickTrain)(t)}
             >
               <span className="dot" style={{ background: statusColor(t.delay) }} />
               <span className="search-item-main">{t.no}</span>
               <span className="search-item-sub">
-                {t.route || `${t.stops.length} 站`}
+                {isPrevDayInstance(t) ? '昨发 · ' : ''}{t.route || `${t.stops.length} 站`}
                 {t.delay ? ` · 晚${t.delay}分` : ''}
               </span>
             </div>

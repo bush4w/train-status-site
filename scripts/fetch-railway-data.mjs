@@ -95,6 +95,14 @@ function todayStr() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
+/** 日期字符串平移 N 天（YYYY-MM-DD，本地时区） */
+function shiftDate(date, days) {
+  const d = new Date(`${date}T00:00:00`)
+  d.setDate(d.getDate() + days)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 const toMin = (hm) => (hm == null ? null : Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)))
 const toAbs = (hm, day = 0) => (hm == null ? null : (day ?? 0) * 1440 + toMin(hm))
 
@@ -476,7 +484,7 @@ async function fetchTimetableForTrain(t, date) {
 // 经停全部可定位 + 当日不跨零点（前端单位置模型限制，跨零点车跳过并计数）
 // 区段车兼容：12306 对部分跨局长途车只返回区段站表（首站带到达时刻，如 G1372
 // 昆明南—上海虹桥仅返回长沙南起段）→ 首站视同始发（arr 置 null），按区段呈现
-function buildTrain(t, json, geocodedByName) {
+function buildTrain(t, json, geocodedByName, { startOffset = 0 } = {}) {
   const stops = parseTrainStops(json)
   if (stops.length < 2) return { skip: 'empty' }
   const mapped = []
@@ -513,6 +521,8 @@ function buildTrain(t, json, geocodedByName) {
   const last = toAbs(mapped[mapped.length - 1].arr, mapped[mapped.length - 1].arrDay) ?? first
   return {
     train: {
+      // id 是「车次实例」唯一键：同一车次号可能同时存在今日班次与前一日仍在途的班次
+      id: startOffset ? `${t.no}@${startOffset}` : t.no,
       no: t.no,
       aliases: t.aliases ?? [],
       route: t.route,
@@ -520,7 +530,7 @@ function buildTrain(t, json, geocodedByName) {
       delay: 0,
       crossDay: maxDay > 0,
       durationMin: Math.max(0, last - first),
-      startOffset: 0,
+      startOffset,
       stops: mapped,
     },
     segmented,
@@ -706,6 +716,41 @@ async function fetchNationalTimetables(selected, date, geocodedByName, ctx = {})
     seenNo,
     seenTrainNo,
   }
+}
+
+/**
+ * 前一日出发、当日在途的班次（多日实例）。
+ * 车次表只装「当日发车」的车：昨天 22:00 开、今天 06:00 到的夜车，在 0–8 点的地图上会整段缺失。
+ * 这里按昨日发车日再走一遍（优先命中昨日缓存），只保留今天 00:00 后仍在线的班次，
+ * 打上 startOffset=-1 与独立 id（`车次号@-1`）。
+ */
+async function fetchPrevDayInstances(prevDate, geocodedByName) {
+  let union
+  try {
+    union = await loadCatalogUnion(prevDate, 1)
+  } catch (e) {
+    console.warn(`⚠ 前一日目录不可用：${e.message}（跳过多日实例）`)
+    return []
+  }
+  const list = selectAllTrains(union.groups)
+  const out = []
+  for (const t of list) {
+    let json
+    try {
+      json = await fetchTimetableForTrain(t, prevDate)
+    } catch {
+      continue
+    }
+    if (isEmptyTimetable(json)) continue
+    const r = buildTrain(t, json, geocodedByName, { startOffset: -1 })
+    if (r.skip) continue
+    const stops = r.train.stops
+    const last = stops[stops.length - 1]
+    const lastAbs = toAbs(last.arr, last.arrDay) ?? 0
+    if (lastAbs < 1440) continue // 昨天就终到了，今天不在地图上
+    out.push(r.train)
+  }
+  return out
 }
 
 // ---------- 京沪模式（保留：高精演示 + 备用链验证） ----------
@@ -979,10 +1024,17 @@ function validate(stations, trains) {
     if (!/^[A-Z]{3}$/.test(s.code)) throw new Error(`电报码格式异常: ${s.name}=${s.code}`)
     if (s.lat < 15 || s.lat > 55 || s.lng < 70 || s.lng > 140) throw new Error(`坐标越界: ${s.name}`)
   }
-  const seenNo = new Set()
+  // 车次实例唯一：同一车次号可以同时有今日班次与前一日在途班次（startOffset 不同）
+  const seenIds = new Set()
+  const seenNoOff = new Set()
   for (const t of trains) {
-    if (seenNo.has(t.no)) throw new Error(`${t.no} 车次号重复`)
-    seenNo.add(t.no)
+    const id = t.id ?? t.no
+    if (seenIds.has(id)) throw new Error(`${id} 车次实例重复`)
+    seenIds.add(id)
+    const off = t.startOffset ?? 0
+    const noOff = `${t.no}|${off}`
+    if (seenNoOff.has(noOff)) throw new Error(`${t.no} 同一发车日重复`)
+    seenNoOff.add(noOff)
     if (t.stops.length < 2) throw new Error(`${t.no} 经停站不足`)
     if (t.stops[0].arr != null) throw new Error(`${t.no} 始发站不应有到站时刻`)
     if (t.stops[t.stops.length - 1].dep != null) throw new Error(`${t.no} 终到站不应有发车时刻`)
@@ -1011,7 +1063,9 @@ function writeAtomic(path, content) {
 function writeLiveDelays(generatedAt, delayAsOf, sampled, trains) {
   mkdirSync('public/live', { recursive: true })
   const measured = Array.isArray(sampled)
-  const list = measured ? trains.filter((t) => sampled.includes(t.no)) : trains
+  // 晚点是「当日班次」的实测值：多日实例（startOffset<0）不参与，避免同车次号互相覆盖
+  const today = trains.filter((t) => (t.startOffset ?? 0) === 0)
+  const list = measured ? today.filter((t) => sampled.includes(t.no)) : today
   writeAtomic(
     'public/live/delays.json',
     JSON.stringify({
@@ -1128,6 +1182,7 @@ async function main() {
   let delaySource
   let osmCount = 0
   let coverage = null
+  let prevDayInstances = 0
   let dataComplete = false
 
   if (scope === 'jinghu') {
@@ -1210,6 +1265,16 @@ async function main() {
         trains = ctx.trains
         stations = ctx.stations
         timetableSource = `12306 queryTrainInfo 抓取（${date} 发车日，免 cookie，全量模式）`
+        // 多日实例：前一日发车、今天仍在途的夜车（0–8 点不再整段缺失）
+        if (!args['no-prev-day']) {
+          const prevDate = shiftDate(date, -1)
+          const prevTrains = await fetchPrevDayInstances(prevDate, geocodedByName)
+          if (prevTrains.length) {
+            console.log(`✓ 多日实例：${prevDate} 发车且今天仍在途 ${prevTrains.length} 趟`)
+            trains = trains.concat(prevTrains)
+          }
+          prevDayInstances = prevTrains.length
+        }
         const services = trains.reduce((n, t) => n + 1 + (t.aliases?.length ?? 0), 0)
         coverage = {
           catalogTrainNo: union.stats.trainNo,
@@ -1218,6 +1283,7 @@ async function main() {
           convServices: union.stats.convServices,
           capturedTrains: trains.length,
           capturedServices: services,
+          prevDayInstances,
         }
         // 完整度：抓到 ≥95% 目录列车才标记 complete；剩余缺口（幽灵车/无法定位支线）
         // 写入 fetch-report.json，避免每次启动都为少数不可得车次反复全量。
@@ -1228,6 +1294,7 @@ async function main() {
           catalog: union.stats,
           capturedTrains: trains.length,
           capturedServices: services,
+          prevDayInstances,
           syntheticStations: stations.filter((s) => s.synthetic).length,
           resolvedStations: ctx.resolvedStations ?? 0,
           skip: ctx.skipStat,

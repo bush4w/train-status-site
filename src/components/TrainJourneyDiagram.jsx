@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import DiagramPlot from './DiagramPlot'
 import { absMinutes, buildTrainJourney } from '../lib/diagram'
 import { trainTypeInfo } from '../lib/train-type'
+import { trainId } from '../lib/train-id'
 
 // 车次全程运行图：一辆车会跨多条线路，这里按它自己的停站铺 y 轴，
 // 不依赖走廊定义是否齐全；匹配到的走廊用色带标出线路名，其余区段照常画。
@@ -47,7 +48,8 @@ export default function TrainJourneyDiagram({ train, stationsMap, trains, corrid
     for (const s of diagram.stations) if (!axis.has(s.code)) axis.set(s.code, s)
     const out = []
     for (const t of trains) {
-      if (t.no === train.no) continue
+      if (trainId(t) === trainId(train)) continue
+      if ((t.startOffset ?? 0) !== 0) continue // 多日实例不叠加到当日运行图
       const pts = []
       for (const st of t.stops) {
         const a = axis.get(st.code)
@@ -68,7 +70,7 @@ export default function TrainJourneyDiagram({ train, stationsMap, trains, corrid
       }
     }
     return out
-  }, [diagram, trains, train.no])
+  }, [diagram, trains, train])
 
   const first = diagram?.stations[0]
   const last = diagram?.stations[diagram.stations.length - 1]
@@ -111,7 +113,7 @@ export default function TrainJourneyDiagram({ train, stationsMap, trains, corrid
               timeStart={diagram.timeStart}
               timeEnd={diagram.timeEnd}
               nowMinutes={nowAbs}
-              selectedNo={train.no}
+              selectedNo={trainId(train)}
               onPickTrain={onPickTrain}
               bands={bands}
               labelMode="selected"

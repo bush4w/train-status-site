@@ -1,4 +1,5 @@
 import { trainTypeInfo } from '../lib/train-type'
+import { trainId } from '../lib/train-id'
 
 // 运行图绘制主体（纯展示，无状态）：时间-里程坐标 + 车站 + 列车运行线
 // 走廊运行图（0–24h、多条车）和车次全程运行图（该车时间窗、区段色带）共用
@@ -125,12 +126,13 @@ export default function DiagramPlot({
       {/* 列车运行线 */}
       {trains.map((t, i) => {
         const info = trainTypeInfo(t.no)
-        const sel = t.no === selectedNo
+        const id = trainId(t)
+        const sel = id === selectedNo
         const pts = t.pts.map((p) => `${x(p.x).toFixed(1)},${y(p.y).toFixed(1)}`).join(' ')
         const lp = t.pts[0]
         const showLabel = labelMode === 'all' || sel
         return (
-          <g key={t.no} className="diagram-train" onClick={() => onPickTrain?.(t.no)}>
+          <g key={id} className="diagram-train" onClick={() => onPickTrain?.(id)}>
             <polyline points={pts} fill="none" stroke="transparent" strokeWidth="9" style={{ cursor: 'pointer' }} />
             <polyline
               points={pts}

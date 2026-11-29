@@ -60,9 +60,21 @@ describe('M4 全国数据完整性', () => {
     }
   })
 
-  it('车次号唯一、经停码可解析、时刻单调（允许 0 分钟停点）', () => {
-    const nos = trains.map((t) => t.no)
-    expect(new Set(nos).size).toBe(nos.length)
+  it('车次实例唯一、经停码可解析、时刻单调（允许 0 分钟停点）', () => {
+    // 同一车次号允许有多个实例（今日班次 + 前一日仍在途），用 id / startOffset 区分
+    const ids = trains.map((t) => t.id ?? t.no)
+    expect(new Set(ids).size).toBe(ids.length)
+    const byNo = new Map()
+    for (const t of trains) {
+      const off = t.startOffset ?? 0
+      expect(Number.isInteger(off)).toBe(true)
+      expect([-1, 0]).toContain(off)
+      if (off !== 0) expect(t.id, '多日实例必须有独立 id').toBe(`${t.no}@${off}`)
+      const seen = byNo.get(t.no) ?? new Set()
+      expect(seen.has(off), `${t.no} 同一发车日重复`).toBe(false)
+      seen.add(off)
+      byNo.set(t.no, seen)
+    }
     for (const t of trains) {
       expect(t.stops.length).toBeGreaterThanOrEqual(2)
       expect(t.stops[0].arr).toBeNull()
