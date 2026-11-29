@@ -165,14 +165,16 @@ export default function CountyPanel({
         )}
       </div>
 
-      {poiInfo && (
+      {countyStations.length > 0 && (
         <div className="county-section">
           <div className="county-label">
-            周边 · {poiInfo.station.name}
-            {poiInfo.nearby ? <span className="county-origin-note">邻近站</span> : null}
-            <span className="county-origin-note">景点/美食/住宿来自 OpenStreetMap（ODbL），离线可用</span>
+            周边{poiInfo ? ` · ${poiInfo.station.name}` : ''}
+            {poiInfo?.nearby ? <span className="county-origin-note">邻近站</span> : null}
+            {poiInfo ? (
+              <span className="county-origin-note">景点/美食/住宿来自 OpenStreetMap（ODbL），离线可用</span>
+            ) : null}
           </div>
-          {POI_CLASSES.map(({ key, label }) =>
+          {poiInfo && POI_CLASSES.map(({ key, label }) =>
             poiInfo.data[key]?.length ? (
               <div className="poi-group" key={key}>
                 <span className="poi-label">{label}</span>
@@ -186,8 +188,8 @@ export default function CountyPanel({
               </div>
             ) : null,
           )}
-          {!poiInfo.data.a.length && !poiInfo.data.f.length && !poiInfo.data.h.length && (
-            <div className="county-empty">该站周边暂无整理数据</div>
+          {!poiInfo && (
+            <div className="county-empty">该区县车站周边暂无整理数据，可用下方平台链接查看实时内容</div>
           )}
           <div className="poi-links">
             <span className="poi-label">实时内容</span>

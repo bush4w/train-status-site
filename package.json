@@ -17,7 +17,8 @@
     "fetch:all": "node scripts/fetch-railway-data.mjs --full",
     "fetch:jinghu": "node scripts/fetch-railway-data.mjs --scope=jinghu",
     "build:counties": "node scripts/build-counties.mjs",
-    "build:pois": "node scripts/fetch-pois.mjs"
+    "build:pois": "node scripts/fetch-pois.mjs",
+    "build:attractions": "node scripts/fetch-attractions.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4",
