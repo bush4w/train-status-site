@@ -11,9 +11,9 @@
 // Ctrl+C 退出；数据文件原子性由管道自身保证（失败时保留上一轮数据）
 
 import { spawn } from 'node:child_process'
-import { appendFileSync, mkdirSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { nextIntervalMs, preDelayMs } from './lib/schedule.mjs'
-import { isLocked } from './lib/lock.mjs'
+import { isLocked, isPidAlive } from './lib/lock.mjs'
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
@@ -37,6 +37,51 @@ function log(msg) {
   } catch { /* 日志失败不影响主流程 */ }
 }
 
+// 常驻循环单实例：计划任务可能重复拉起，已有存活进程时直接退出
+const DAEMON_LOCK = '.cache/refresh-daemon.lock'
+
+function claimDaemon() {
+  try {
+    if (existsSync(DAEMON_LOCK)) {
+      const prev = JSON.parse(readFileSync(DAEMON_LOCK, 'utf8'))
+      if (prev?.pid !== process.pid && isPidAlive(prev?.pid)) return prev
+    }
+  } catch {
+    /* 锁损坏按无锁处理 */
+  }
+  try {
+    mkdirSync('.cache', { recursive: true })
+    writeFileSync(DAEMON_LOCK, JSON.stringify({ pid: process.pid, startedAt: Date.now() }))
+  } catch {
+    /* 锁写入失败不阻断刷新 */
+  }
+  return null
+}
+
+function releaseDaemon() {
+  try {
+    const prev = JSON.parse(readFileSync(DAEMON_LOCK, 'utf8'))
+    if (prev?.pid === process.pid) unlinkSync(DAEMON_LOCK)
+  } catch {
+    /* 忽略 */
+  }
+}
+
+// 预览/静态部署读取 dist/live：每轮把实时数据同步过去，页面不刷新也能拿到新晚点
+function syncLiveToDist() {
+  const distDir = 'dist/live'
+  if (!existsSync(distDir)) return
+  for (const f of ['delays.json', 'fetch-status.json']) {
+    const src = `public/live/${f}`
+    if (!existsSync(src)) continue
+    try {
+      writeFileSync(`${distDir}/${f}`, readFileSync(src))
+    } catch {
+      /* 同步失败不影响主流程 */
+    }
+  }
+}
+
 function runPipeline() {
   return new Promise((resolve) => {
     // 定时轮次只做正晚点抽样刷新（~25 请求/轮，轻量防风控）；
@@ -48,6 +93,13 @@ function runPipeline() {
 
 async function main() {
   const once = Boolean(args.once)
+  if (!once) {
+    const owner = claimDaemon()
+    if (owner) {
+      log(`已有刷新循环在运行（pid ${owner.pid}），本次退出`)
+      return
+    }
+  }
   log(`自动刷新启动：间隔 ${BASE_MIN}±${JITTER_MIN} 分钟（随机），轮前抖动 0–${PRE_DELAY_MAX_SEC}s${once ? '，单轮模式' : ''}`)
   for (;;) {
     const pre = preDelayMs(PRE_DELAY_MAX_SEC)
@@ -58,6 +110,7 @@ async function main() {
       log(`全量抓取进行中（pid ${lockState.lock.pid}），跳过本轮，避免覆盖主数据`)
     } else {
       const ok = await runPipeline()
+      syncLiveToDist()
       log(ok ? '本轮刷新完成 ✓' : '本轮刷新失败 ✗（保留上一轮数据，下轮重试）')
     }
     if (once) break
@@ -68,7 +121,12 @@ async function main() {
 }
 
 process.on('SIGINT', () => {
+  releaseDaemon()
   log('收到退出信号，自动刷新停止')
+  process.exit(0)
+})
+process.on('SIGTERM', () => {
+  releaseDaemon()
   process.exit(0)
 })
 
