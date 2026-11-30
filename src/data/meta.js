@@ -19,8 +19,8 @@ export const meta = {
   },
   "disclaimer": "非官方实时数据，仅供参考；时刻以 12306 为准，不得作为行程决策依据",
   "generatedAt": "2026-11-30",
-  "delayAsOf": "2026-11-30 20:10",
-  "delaySampled": 15,
+  "delayAsOf": "2026-11-30 22:19",
+  "delaySampled": 12,
   "sources": {
     "telecode": "12306 station_name.js（实测抓取）",
     "coord": "OSM 实测站点坐标 3711 站（© OpenStreetMap contributors, ODbL）；其余城市级近似（公开地理信息整理）",
