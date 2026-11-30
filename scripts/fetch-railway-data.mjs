@@ -1322,7 +1322,11 @@ async function main() {
       }
     } else {
       const catalog = await loadCatalog(date)
-      const selected = selectNationalTrains(catalog, geocodedByName)
+      // 目录是裸条目（code/route/train_no），按 train_no 分组补齐 no/aliases；
+      // 否则 selectNationalTrains 产出的候选缺 no，去重集合会被 undefined 命中而只抓 1 趟
+      const entries = groupByTrainNo(mergeCatalogEntries(catalog)).map((g) => ({ ...g, code: g.no }))
+      let selected = selectNationalTrains(entries, geocodedByName)
+      if (args.limit) selected = selected.slice(0, Number(args.limit))
       console.log(`→ 候选车次 ${selected.length} 趟（新编排字头配额 + 等距采样，京沪标杆动态选取）`)
       try {
         const res = await fetchNationalTimetables(selected, date, geocodedByName)
