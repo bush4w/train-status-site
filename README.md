@@ -83,10 +83,11 @@ npm test             # 全部单测（算法 + 数据完整性）
 | `npm run data:ensure` | 手动执行启动前数据检查（必要时后台拉起全量抓取） |
 | `npm run fetch:jinghu` | 京沪高铁高精模式（少量标杆车，快速验证） |
 | `npm run build:counties` | 抓取/简化区县边界并把车站归属到区县（约 370 请求，可续跑） |
-| `npm run refresh` | 常驻自动刷新：15±8 分钟随机间隔重跑管道（单实例；每轮同步 `dist/live`） |
+| `npm run refresh` | 常驻自动刷新：15±8 分钟随机间隔刷正晚点（单实例；每轮同步 `dist/live`；数据日期不是今天时先补全量抓取与构建） |
 | `npm run refresh:once` | 只刷新一轮 |
 
-常驻循环只抓正晚点（约 25 请求/轮），写 `public/live/delays.json` 并同步到 `dist/live/`；前端 45–75 秒轮询一次，页面无需刷新。
+常驻循环默认只抓正晚点（约 25 请求/轮），写 `public/live/delays.json` 并同步到 `dist/live/`；前端 45–75 秒轮询一次，页面无需刷新。
+若 `status.json` 的数据日期不是今天，本轮改为全量抓取（`--full`，失败不降级、保留旧数据）+ 线位/区县重建 + `npm run build`，失败后 2 小时内不重试。
 循环带单实例锁（`.cache/refresh-daemon.lock`），重复拉起会直接退出。
 
 Windows 下用计划任务保持常驻（隐藏窗口，每 10 分钟拉起一次，已有循环时自动退出）：
