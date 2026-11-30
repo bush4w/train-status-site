@@ -8,6 +8,7 @@
 // 随机化设计（三层）：
 //   轮次间隔 base±jitter（均匀分布，下限 1 分钟）→ 轮前预备抖动 0–90s → 管道内请求间隔 1–3s + 车次顺序洗牌
 // 日志：控制台 + .cache/refresh.log（gitignored）
+// 数据日期不是今天时，本轮先跑全量抓取 + 重建 + 构建（失败后 2 小时内不重试）
 // Ctrl+C 退出；数据文件原子性由管道自身保证（失败时保留上一轮数据）
 
 import { spawn } from 'node:child_process'
@@ -82,6 +83,65 @@ function syncLiveToDist() {
   }
 }
 
+function run(cmd, argv, shell = false) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, argv, { stdio: 'inherit', shell })
+    child.on('close', (code) => resolve(code === 0))
+  })
+}
+
+function todayStr() {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function readDataDate() {
+  try {
+    return JSON.parse(readFileSync('public/data/status.json', 'utf8')).dataDate ?? null
+  } catch {
+    return null
+  }
+}
+
+// 数据日期不是今天时，跑一次全量抓取 + 重建 + 构建；失败后 2 小时内不重试，避免反复请求
+const FULL_ATTEMPT = '.cache/last-full-attempt.json'
+function fullFetchDue() {
+  if (readDataDate() === todayStr()) return false
+  try {
+    const { at } = JSON.parse(readFileSync(FULL_ATTEMPT, 'utf8'))
+    if (Date.now() - Number(at) < 2 * 60 * 60 * 1000) return false
+  } catch {
+    /* 无记录按到期处理 */
+  }
+  try {
+    writeFileSync(FULL_ATTEMPT, JSON.stringify({ at: Date.now() }))
+  } catch {
+    /* 记录失败不阻断 */
+  }
+  return true
+}
+
+async function refreshFullDataIfStale() {
+  const staleDate = readDataDate()
+  if (!fullFetchDue()) return false
+  log(`数据日期 ${staleDate ?? '未知'} 不是今天，先跑全量抓取与重建`)
+  const steps = [
+    ['全量抓取', process.execPath, ['scripts/fetch-railway-data.mjs', '--full']],
+    ['车站坐标', process.execPath, ['scripts/build-lines.mjs', '--stations-only']],
+    ['坐标同步', process.execPath, ['scripts/apply-station-coords.mjs']],
+    ['线位重建', process.execPath, ['scripts/build-lines.mjs']],
+    ['区县重建', process.execPath, ['scripts/build-counties.mjs']],
+    ['构建产物', 'npm', ['run', 'build'], true],
+  ]
+  for (const [label, cmd, argv, shell] of steps) {
+    const ok = await run(cmd, argv, Boolean(shell))
+    log(`${ok ? '✓' : '✗'} ${label}`)
+    if (!ok && label === '全量抓取') return false
+  }
+  return true
+}
+
 function runPipeline() {
   return new Promise((resolve) => {
     // 定时轮次只做正晚点抽样刷新（~25 请求/轮，轻量防风控）；
@@ -109,9 +169,15 @@ async function main() {
     if (lockState.running) {
       log(`全量抓取进行中（pid ${lockState.lock.pid}），跳过本轮，避免覆盖主数据`)
     } else {
-      const ok = await runPipeline()
-      syncLiveToDist()
-      log(ok ? '本轮刷新完成 ✓' : '本轮刷新失败 ✗（保留上一轮数据，下轮重试）')
+      // 数据日期过旧时先补全量（含抽样与构建）；失败则退回只刷正晚点
+      const refreshed = once ? false : await refreshFullDataIfStale()
+      if (refreshed) {
+        log('全量数据已更新（本轮不再重复抽样）')
+      } else {
+        const ok = await runPipeline()
+        syncLiveToDist()
+        log(ok ? '本轮刷新完成 ✓' : '本轮刷新失败 ✗（保留上一轮数据，下轮重试）')
+      }
     }
     if (once) break
     const wait = nextIntervalMs(BASE_MIN, JITTER_MIN)
