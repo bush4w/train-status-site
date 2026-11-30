@@ -71,6 +71,7 @@ export default function App() {
   const [selectedCounty, setSelectedCounty] = useState(null)
   const [mapCenter, setMapCenter] = useState(null)
   const [origin, setOrigin] = useState(null)
+  const [originPinned, setOriginPinned] = useState(false)
   const originInitRef = useRef(false)
   const liveModeRef = useRef(liveMode)
   liveModeRef.current = liveMode
@@ -283,6 +284,7 @@ export default function App() {
   }, [data, effectiveTrains, mapCenter])
   const setUserOrigin = (s) => {
     originInitRef.current = true
+    setOriginPinned(true)
     setOrigin(s)
   }
 
@@ -398,7 +400,7 @@ export default function App() {
           pois={pois}
           nowAbs={nowAbs}
           center={mapCenter}
-          origin={origin}
+          origin={originPinned ? origin : null}
           onSetOrigin={setUserOrigin}
           onClose={() => setSelectedCounty(null)}
           onPickStation={pickStation}

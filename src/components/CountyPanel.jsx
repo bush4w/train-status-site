@@ -42,13 +42,15 @@ export default function CountyPanel({
   nowAbs,
   center,
   origin,
+  pois = null,
   onSetOrigin,
   onClose,
   onPickStation,
 }) {
   const [geoState, setGeoState] = useState('') // '' | 'asking' | 'denied' | 'ok'
   // 按分钟取整：时钟每 100ms 跳一次，可达查询没必要跟到秒
-  const nowMinute = Math.floor(nowAbs)
+  // 车次时刻是「当日分钟」，传绝对分钟会在数据日期早于今天时把班次全部过滤掉；取时刻部分
+  const nowMinute = Math.floor(nowAbs) % 1440
 
   const countyStations = useMemo(
     () => (county.stations ?? []).map((code) => stationsMap[code]).filter(Boolean),
@@ -72,7 +74,12 @@ export default function CountyPanel({
     () => (target ? nearestStations(hubList, target.lat, target.lng, 14) : hubList.slice(0, 14)),
     [hubList, target],
   )
-  const effectiveOrigin = origin ?? nearby[0] ?? null
+  // 未手动选起点时，优先取区县外最近的枢纽站，避免「从本站到本站」查不到直达
+  const defaultOrigin = useMemo(
+    () => nearby.find((s) => !countyStations.some((c) => c.code === s.code)) ?? nearby[0] ?? null,
+    [nearby, countyStations],
+  )
+  const effectiveOrigin = origin ?? defaultOrigin
   const originOptions =
     effectiveOrigin && !nearby.some((s) => s.code === effectiveOrigin.code)
       ? [{ ...effectiveOrigin, km: target ? distanceKm(target, effectiveOrigin) : 0 }, ...nearby]
@@ -318,7 +325,7 @@ export default function CountyPanel({
       </div>
 
       <div className="county-section county-muted">
-        本地热门与景点（M6b）尚未接入整理数据；当前只展示时刻表可推导的信息。
+        周边景点/美食/住宿来自 OpenStreetMap 离线数据（ODbL），收录不全；更多实时内容可用上方平台链接查看。
         <br />
         直达/中转结果由本地时刻表推算，与 12306 售票/开行可能有差异，仅供参考。
       </div>

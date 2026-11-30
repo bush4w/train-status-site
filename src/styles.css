@@ -1131,3 +1131,43 @@ button {
   background: var(--primary-soft);
   border-color: var(--primary);
 }
+
+/* 渲染兜底：避免单个区块异常导致整页白屏 */
+.error-fallback {
+  max-width: 520px;
+  margin: 18vh auto;
+  padding: 20px 22px;
+  border: 1px solid #e0b4b4;
+  border-radius: 12px;
+  background: #fff6f6;
+  color: #7a2020;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 8%);
+  font-size: 14px;
+}
+
+.error-fallback b {
+  font-size: 15px;
+}
+
+.error-fallback-msg {
+  margin: 8px 0 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.error-fallback button {
+  padding: 6px 16px;
+  border: 1px solid #7a2020;
+  border-radius: 8px;
+  background: #fff;
+  color: #7a2020;
+  font: inherit;
+  cursor: pointer;
+}
+
+.error-fallback button:hover {
+  background: #7a2020;
+  color: #fff;
+}
